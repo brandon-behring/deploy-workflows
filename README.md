@@ -160,6 +160,48 @@ uses: brandon-behring/deploy-workflows/.github/workflows/deploy-astro-worker.yml
 `brandon-behring/brandon-behring.dev` (the portfolio site). Live at
 <https://brandon-behring.dev>.
 
+## Subdomain convention
+
+The portfolio repo (`brandon-behring.dev`) owns the root `brandon-behring.dev` (the portfolio site).
+
+```
+brandon-behring.dev                       → the portfolio (root / apex)
+<project-slug>.brandon-behring.dev        → each deployed project
+```
+
+This section is the **canonical source of truth** for the convention; other repos cross-reference it. Last revised 2026-05-25; moved here from the portfolio repo's README on 2026-12-05.
+
+### Slug-naming rule
+
+1. **Default (mechanical)**: the slug is the repo name normalized to kebab-case. Underscores become hyphens; otherwise no transformation.
+   - `ssm-foundations` → `ssm-foundations.brandon-behring.dev`
+   - `post_transformers` → would be `post-transformers.brandon-behring.dev` (if ever deployed as such)
+2. **Exception (semantic suffix)**: when a repo holds multiple deployable artifacts and the mechanical slug would be ambiguous, append a hyphenated artifact-type suffix.
+   - `post_transformers` repo holds both research code and a book → the book deploys to `post-transformers-guide.brandon-behring.dev`. The research site, if separately deployed, would be `post-transformers.brandon-behring.dev`.
+   - Suffix vocabulary: `-guide`, `-docs`, `-book`, `-demo` as needed.
+
+### Cloudflare wiring (per subdomain)
+
+For each new project that already has a Cloudflare Workers / Pages deploy:
+
+1. Dashboard → **Workers & Pages** → select the project → **Settings** → **Domains**.
+2. Click **Add** → **Custom Domain**.
+3. Enter `<slug>.brandon-behring.dev` — **not** the bare apex `brandon-behring.dev`. The apex is owned by the portfolio.
+4. Cloudflare auto-creates the DNS record (the zone is already owned by this account) and provisions TLS (~1 minute).
+
+**Conflict gotcha**: if the dashboard returns `"Hostname 'brandon-behring.dev' already in use by other custom domain"`, you tried to attach the bare apex. Use a subdomain instead — see the slug rule above.
+
+### Registry
+
+Live subdomain assignments + deploy status are tracked on the
+[Work Tracker board #1](https://github.com/users/brandon-behring/projects/1) and in each
+project's own repo — **not snapshotted here** (it rots). The slug-naming *rule* above is the
+durable, architectural part; per-project deploy status is not.
+
+### Subdomain vs subpath
+
+Default to **subdomain** per project. Subpaths under `brandon-behring.dev/` are reserved for the portfolio's own pages; sharing the root with project artifacts would require Worker routing logic and is avoided.
+
 ## Phase 2 roadmap
 
 Sites currently using one-off deploy configurations that should migrate to
@@ -229,9 +271,10 @@ that lands; consumers upgrade and drop the secret.
 
 Two options:
 
-**Manual (one-shot):** see `brandon-behring/brandon-behring.dev/docs/cloudflare-setup.md`
-for the walkthrough: get Account ID, create an "Edit Cloudflare Workers" API
-token, run `gh secret set` for `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+**Manual (one-shot):** the walkthrough is `docs/cloudflare-setup.md` in the portfolio repo
+(`brandon-behring/brandon-behring.dev`, private). In short: get Account ID, create an
+"Edit Cloudflare Workers" API token, run `gh secret set` for `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID`.
 
 **Helper (scriptable, recommended for multi-repo work):** use the included
 `scripts/setup-cf-secrets.sh`:
