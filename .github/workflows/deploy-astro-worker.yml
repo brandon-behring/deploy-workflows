@@ -43,6 +43,15 @@ on:
           commit-to-main flow).
         type: boolean
         default: false
+      environment:
+        description: |
+          Optional name of a GitHub environment of the calling repository. The
+          production job then runs in it, so the two Cloudflare secrets can be
+          that environment's secrets, readable only from the branches its rules
+          allow. Empty (default) uses no environment. The preview job never does:
+          with this set and no repository secrets, previews have no token.
+        type: string
+        default: ''
     secrets:
       CLOUDFLARE_API_TOKEN:
         required: true
@@ -58,6 +67,7 @@ jobs:
   deploy-production:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
