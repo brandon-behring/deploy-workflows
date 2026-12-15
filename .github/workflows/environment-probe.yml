@@ -1,0 +1,27 @@
+name: Environment probe (reusable, for the smoke test)
+
+# Checks one thing: a job whose `environment` comes from an input that the caller
+# leaves empty still runs. Every existing consumer of deploy-astro-worker.yml leaves
+# it empty. It does not run deploy-astro-worker.yml, and it tests no named
+# environment, no environment secret and no branch rule. smoke-test.yml also checks
+# that deploy-astro-worker.yml's production job has the same `environment` line.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: The job ran
+        env:
+          NAME: ${{ inputs.environment }}
+        run: echo "environment input is '${NAME}'"

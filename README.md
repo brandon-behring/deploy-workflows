@@ -62,8 +62,8 @@ The consuming repo must have:
 - An `npm run build` (or your chosen build command) that produces output at
   the asset directory.
 
-- Two GitHub Actions secrets set on the repo: `CLOUDFLARE_API_TOKEN` and
-  `CLOUDFLARE_ACCOUNT_ID`.
+- Two GitHub Actions secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, set on the repo or,
+  with the `environment` input, on that environment.
 
 ## Inputs
 
@@ -75,6 +75,7 @@ The consuming repo must have:
 | `validate-command` | string | `''` | Optional npm script run between `npm ci` and build (e.g. `'validate'` for book-scaffold cite-key checks). Empty = skipped |
 | `apt-packages` ★ v2 | string | `''` | Space-separated apt packages installed via `apt-get -y` before `npm ci`. Empty = skipped. Example: `'pandoc texlive-base pdf2svg'` |
 | `enable-pr-previews` ★ v2 | boolean | `false` | When true, adds a `pull_request` job that runs `wrangler versions upload` and posts the preview URL as a PR comment. Caller must declare `pull_request:` trigger + `pull-requests: write` permission |
+| `environment` ★ v2.1 | string | `''` | Name of a GitHub environment of the calling repo for the production job. Empty = none |
 
 Book sites whose build needs extra steps should rely on npm `prebuild` hooks
 in their own `package.json` rather than overriding `build-command` here.
@@ -132,6 +133,38 @@ jobs:
       enable-pr-previews: true
 ```
 
+### environment (v2.1)
+
+With this input the production job runs in a GitHub environment of the calling repository, so the two
+Cloudflare secrets can be that environment's secrets instead of repository secrets. With the environment's
+deployment branches set to `main` (Settings, Environments, "Deployment branches and tags"), a run from another
+branch that reaches this job is refused and does not receive them.
+
+- Create the environment and set its branch rule before the first run: GitHub creates a missing environment on
+  first use, with no rules.
+- Pass the secrets by name. GitHub's docs allow passing a secret that exists only in the environment; whether
+  `secrets: inherit` satisfies `required: true` for such a secret is not stated there.
+- On a free plan, environments exist in public repositories only.
+- The preview job (`enable-pr-previews`) does not use the environment, so it still needs repository secrets.
+- An empty name (the default) is what every earlier consumer passes. `smoke-test.yml` checks that such a job
+  still runs; that is observed on GitHub, not stated in its docs.
+
+```yaml
+permissions:
+  contents: read
+  deployments: write
+  pull-requests: write
+
+jobs:
+  deploy:
+    uses: brandon-behring/deploy-workflows/.github/workflows/deploy-astro-worker.yml@v2.1.0
+    with:
+      environment: production
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+```
+
 ## Versioning
 
 Use tag pins, not `@main`:
@@ -145,6 +178,8 @@ Use tag pins, not `@main`:
 - **`@v2`** — adds `apt-packages` + `enable-pr-previews`. Future
   consumers (dlai, post_transformers, etc.) start here.
 - **`@v2.0.0`** — immutable point-in-time pin.
+- **`@v2.1.0`** — adds `environment`. Immutable point-in-time pin. The moving tag `@v2` stays on
+  `v2.0.2` until a consumer that follows it has run on `v2.1.0`.
 
 Convention follows `actions/checkout@v4` / `cloudflare/wrangler-action@v3`:
 moveable major-line floating tag + immutable semver tags for the same
