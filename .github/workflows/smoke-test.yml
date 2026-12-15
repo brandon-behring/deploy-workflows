@@ -47,8 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: deploy-astro-worker.yml and the probe set environment the same way
+        # Split so that GitHub does not evaluate the expression in this script.
         run: |
-          line='    environment: ${{ inputs.environment }}'
+          line='    environment: $''{{ inputs.environment }}'
           grep -qxF "$line" .github/workflows/deploy-astro-worker.yml
           grep -qxF "$line" .github/workflows/environment-probe.yml
 
