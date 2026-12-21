@@ -1,15 +1,22 @@
 name: Smoke test
 
 # Self-contained smoke test for the reusable workflow's environment
-# assumptions. Runs on push to main when the reusable workflow OR this
-# smoke test itself changes. Catches obvious breaks in the apt-install
-# path (introduced in v2) before they ship downstream to dlai/DML.
+# assumptions. Runs on pull requests and on push to main when the reusable
+# workflow, the probe or this smoke test changes. Catches obvious breaks in the
+# apt-install path (introduced in v2) before they ship downstream to dlai/DML, and
+# checks that an empty `environment` input (v2.1) still runs a job.
 
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/deploy-astro-worker.yml'
+      - '.github/workflows/environment-probe.yml'
+      - '.github/workflows/smoke-test.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-astro-worker.yml'
+      - '.github/workflows/environment-probe.yml'
       - '.github/workflows/smoke-test.yml'
   workflow_dispatch:
 
@@ -33,3 +40,19 @@ jobs:
         run: |
           which tree
           tree --version
+
+  environment-line:
+    name: the probe tests the real environment line
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: deploy-astro-worker.yml and the probe set environment the same way
+        # Split so that GitHub does not evaluate the expression in this script.
+        run: |
+          line='    environment: $''{{ inputs.environment }}'
+          grep -qxF "$line" .github/workflows/deploy-astro-worker.yml
+          grep -qxF "$line" .github/workflows/environment-probe.yml
+
+  environment-empty:
+    name: an empty environment input
+    uses: ./.github/workflows/environment-probe.yml
